@@ -18,7 +18,7 @@ float cosine(float x) {
         if (i % 2 == 1) {
             temp *= -1;
         }
-        temp *= power(x, 2*i);
+        temp *= powerI(x, 2*i);
         temp /= (float)factorial(2*i);
         sum += temp;
     }
@@ -39,7 +39,7 @@ float sine(float x) {
         if (i % 2 == 1) {
             temp *= -1;
         }
-        temp *= power(x, 2*i + 1);
+        temp *= powerI(x, 2*i + 1);
         temp /= (float)factorial(2*i + 1);
         sum += temp;
     }
@@ -154,7 +154,8 @@ float popF(float* eqStack, int* eqStackTop) {
     return eqStack[*eqStackTop];
 }
 
-float equation(char* postFix, int postFixIdx, float xval) {
+float equation(char* postFix, int postFixIdx, float* inputs) {
+    float xval = *inputs;
     int idx = 0;
     float* eqStack = (float*)malloc(INPUT_SIZE*sizeof(float));
     int eqStackTop = 0;
@@ -216,6 +217,15 @@ float equation(char* postFix, int postFixIdx, float xval) {
             if (postFix[idx] == 'x') {
                 //printf("pushed %f\n", xval);
                 if (!pushF(xval, stack, stackTop)) {
+                    return NAN;
+                }
+            } else if (postFix[idx] == 'y') {
+                int order = 0;
+                while (postFix[idx + 1] == '\'') {
+                    order++;
+                    idx++;
+                }
+                if (!pushF(inputs[order + 1], stack, stackTop)) {
                     return NAN;
                 }
             }
@@ -321,7 +331,8 @@ float equation(char* postFix, int postFixIdx, float xval) {
 }
 
 float derivative(char* postFix, int postFixIdx, float xVal) {
-    float value = (equation(postFix, postFixIdx, xVal + h) - equation(postFix, postFixIdx, xVal)) / h;
+    float x = xVal + h;
+    float value = (equation(postFix, postFixIdx, &x) - equation(postFix, postFixIdx, &xVal)) / h;
     return value;
 }
 
@@ -329,7 +340,7 @@ float solveNewton(char* postFix, int postFixIdx, float startVal) {
     int iterations = 15;
     float xVal = startVal;
     for (int i = 0; i < iterations; i++) {
-        xVal = startVal - (equation(postFix, postFixIdx, xVal) / derivative(postFix, postFixIdx, xVal));
+        xVal = startVal - (equation(postFix, postFixIdx, &xVal) / derivative(postFix, postFixIdx, xVal));
     }
     return xVal;
 }
@@ -341,7 +352,7 @@ void newton(char* postFix, int postFixIdx, float xi, float xf, float dx, float* 
 
     for (int i = 0; i <= (int)((xf-xi)/dx); i++) {
         x[i] = (float)(i)*dx + xi;
-        y[i] = equation(postFix, postFixIdx, x[i]);
+        y[i] = equation(postFix, postFixIdx, &x[i]);
         if (!init) {
             prevVal = y[i];
             init = 1;
@@ -377,19 +388,143 @@ void newton(char* postFix, int postFixIdx, float xi, float xf, float dx, float* 
     return;
 }
 
-int solveInputEq(char* postFix, int postFixIdx, int eqType, float xi, float xf, float dx, float* x, float* y, float* zeros, int* size) {
+void RK4(char* postFix, int postFixIdx, float xi, float xf, float dx, float* x, float* y, int numIcs, float* ICS) {
+    int numPoints = (int)((xf - xi) / dx) + 1;
+    int startIdx = (int)((ICS[0] - xi)/dx);
+    x[startIdx] = ICS[0];
+    y[startIdx] = ICS[1];
+    float** highOrders;
+    if (numIcs > 1) {
+        highOrders = (float**)malloc((numIcs-1)*sizeof(float*));
+        for (int i = 0; i < numIcs - 1; i++) {
+            highOrders[i] = (float*)malloc(numPoints*sizeof(float));
+            highOrders[i][startIdx] = ICS[i + 2];
+        }
+    }
+    int currIdx = startIdx + 1;
+    float* k1 = (float*)malloc(numIcs * sizeof(float));
+    float* k2 = (float*)malloc(numIcs * sizeof(float));
+    float* k3 = (float*)malloc(numIcs * sizeof(float));
+    float* k4 = (float*)malloc(numIcs * sizeof(float));
+    float* inputs = (float*)malloc((1+numIcs)*sizeof(float));
+
+    while (currIdx < numPoints) {
+        inputs[0] = x[currIdx - 1];
+        inputs[1] = y[currIdx - 1];
+        for (int i = 0; i < numIcs - 1; i++) {
+            inputs[i+2] = highOrders[i][currIdx - 1];
+        }
+        k1[0] = equation(postFix, postFixIdx, inputs);
+        for (int i = 0; i < numIcs - 1; i++) {
+            k1[i+1] = highOrders[i][currIdx - 1];
+        }
+            
+        inputs[0] = x[currIdx - 1] + (dx / 2.0f);
+        inputs[1] = y[currIdx - 1] + k1[numIcs - 1] * (dx / 2.0f);
+        for (int i = 0; i < numIcs - 1; i++) {
+            inputs[i+2] = highOrders[i][currIdx - 1] + k1[numIcs - 2 - i] * (dx / 2.0f);
+        }
+        k2[0] = equation(postFix, postFixIdx, inputs);
+        for (int i = 0; i < numIcs - 1; i++) {
+            k2[i+1] = highOrders[i][currIdx - 1] + k1[i] * (dx / 2.0f);
+        }
+
+        inputs[1] = y[currIdx - 1] + k2[numIcs - 1] * (dx / 2.0f); // input[0] doesnt change
+        for (int i = 0; i < numIcs - 1; i++) {
+            inputs[i+2] = highOrders[i][currIdx - 1] + k2[numIcs - 2 - i] * (dx / 2.0f);
+        }
+        k3[0] = equation(postFix, postFixIdx, inputs);
+        for (int i = 0; i < numIcs - 1; i++) {
+            k3[i+1] = highOrders[i][currIdx - 1] + k2[i] * (dx / 2.0f);
+        }
+
+        inputs[0] = x[currIdx - 1] + dx;
+        inputs[1] = y[currIdx - 1] + k3[numIcs - 1] * dx;
+        for (int i = 0; i < numIcs - 1; i++) {
+            inputs[i+2] = highOrders[i][currIdx - 1] + k3[numIcs - 2 - i] * dx;
+        }
+        k4[0] = equation(postFix, postFixIdx, inputs);
+        for (int i = 0; i < numIcs - 1; i++) {
+            k4[i+1] = highOrders[i][currIdx - 1] + k3[i] * dx;
+        }
+
+        x[currIdx] = x[currIdx - 1] + dx;
+        y[currIdx] = y[currIdx - 1] + (k1[numIcs - 1] + 2*k2[numIcs - 1] + 2*k3[numIcs - 1] + k4[numIcs - 1]) * (dx / 6.0f);
+        for (int i = 0; i < numIcs - 1; i++) {
+            highOrders[i][currIdx] = highOrders[i][currIdx - 1] + (k1[numIcs - 2 - i] + 2*k2[numIcs - 2 - i] + 2*k3[numIcs - 2 - i] + k4[numIcs - 2 - i]) * (dx/6.0f);
+        }
+
+        currIdx++;
+    }
+
+    currIdx = startIdx - 1;
+    dx *= -1;
+    while (currIdx >= 0) {
+        inputs[0] = x[currIdx + 1];
+        inputs[1] = y[currIdx + 1];
+        for (int i = 0; i < numIcs - 1; i++) {
+            inputs[i+2] = highOrders[i][currIdx + 1];
+        }
+        k1[0] = equation(postFix, postFixIdx, inputs);
+        for (int i = 0; i < numIcs - 1; i++) {
+            k1[i+1] = highOrders[i][currIdx + 1];
+        }
+            
+        inputs[0] = x[currIdx + 1] + (dx / 2.0f);
+        inputs[1] = y[currIdx + 1] + k1[numIcs - 1] * (dx / 2.0f);
+        for (int i = 0; i < numIcs - 1; i++) {
+            inputs[i+2] = highOrders[i][currIdx + 1] + k1[numIcs - 2 - i] * (dx / 2.0f);
+        }
+        k2[0] = equation(postFix, postFixIdx, inputs);
+        for (int i = 0; i < numIcs - 1; i++) {
+            k2[i+1] = highOrders[i][currIdx + 1]  + k1[i] * (dx / 2.0f);
+        }
+
+        inputs[1] = y[currIdx + 1] + k2[numIcs - 1] * (dx / 2.0f); // input[0] doesnt change
+        for (int i = 0; i < numIcs - 1; i++) {
+            inputs[i+2] = highOrders[i][currIdx + 1] + k2[numIcs - 2 - i] * (dx / 2.0f);
+        }
+        k3[0] = equation(postFix, postFixIdx, inputs);
+        for (int i = 0; i < numIcs - 1; i++) {
+            k3[i+1] = highOrders[i][currIdx + 1] + k2[i] * (dx / 2.0f);
+        }
+
+        inputs[0] = x[currIdx + 1] + dx;
+        inputs[1] = y[currIdx + 1] + k3[numIcs - 1] * dx;
+        for (int i = 0; i < numIcs - 1; i++) {
+            inputs[i+2] = highOrders[i][currIdx + 1] + k3[numIcs - 2 - i] * dx;
+        }
+        k4[0] = equation(postFix, postFixIdx, inputs);
+        for (int i = 0; i < numIcs - 1; i++) {
+            k4[i+1] = highOrders[i][currIdx + 1] + k3[i] * dx;
+        }
+
+        x[currIdx] = x[currIdx + 1] + dx;
+        y[currIdx] = y[currIdx + 1] + (k1[numIcs - 1] + 2*k2[numIcs - 1] + 2*k3[numIcs - 1] + k4[numIcs - 1]) * (dx / 6.0f);
+        for (int i = 0; i < numIcs - 1; i++) {
+            highOrders[i][currIdx] = highOrders[i][currIdx + 1] + (k1[numIcs - 2 - i] + 2*k2[numIcs - 2 - i] + 2*k3[numIcs - 2 - i] + k4[numIcs - 2 - i]) * (dx/6.0f);
+        }
+
+        currIdx--;
+    } 
+
+    return;
+}
+
+int solveInputEq(char* postFix, int postFixIdx, int eqType, float xi, float xf, float dx, float* x, float* y, float* zeros, int* size, int numIcs, float* ICS) {
     if (eqType == 1) {
         newton(postFix, postFixIdx, xi, xf, dx, x, y, zeros, size);
         return 1;
     } else if (eqType == 2) {
         for (int i = 0; i <= (int)((xf-xi)/dx); i++) {
             x[i] = (float)(i)*dx + xi;
-            y[i] = equation(postFix, postFixIdx, x[i]);
+            y[i] = equation(postFix, postFixIdx, &x[i]);
         }
         return 1;
     } else if (eqType == 3){
-
+        RK4(postFix, postFixIdx, xi, xf, dx, x, y, numIcs, ICS);
+        return 1;
     }
 
-    return 1;
+    return 0;
 }

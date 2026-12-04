@@ -37,6 +37,9 @@ void cleanEquation(char* equation) {
     int invert = 0;
     int idx = 0;
     while (equation[size] != '\0') {
+        if (equation[size] == '\n') {
+            equation[size] = ' ';
+        }
         size++;
     }
     if (equation[size - 1] == '=') {
@@ -79,6 +82,9 @@ void cleanEquation(char* equation) {
         }
     }
     while (idx < size) {
+        if (equation[idx] == '\'') {
+            equation[idx] = '`';
+        }
         if (equation[idx] == ' ' && equation[idx + 1] == ' ') {
             shiftArrLeft(equation + idx);
             size--;
@@ -111,6 +117,7 @@ void graph(float* x, float* y, float xi, float xf, int numPoints, char* equation
 
     cleanEquation(equation);
 
+    fprintf(gp, "set terminal qt\n");
     fprintf(gp, "set title '%s'\n", equation);
     fprintf(gp, "set xlabel 'x'\n");
     fprintf(gp, "set ylabel 'y'\n");
@@ -124,6 +131,8 @@ void graph(float* x, float* y, float xi, float xf, int numPoints, char* equation
     fprintf(gp, "set yrange [%f:%f]\n", min, max);
 
     fprintf(gp, "plot 'graph.txt' with lines lw 2 lc rgb 'blue'\n");
+    fprintf(gp, "pause mouse close\n");
+    fflush(gp);
 
     _pclose(gp);
 }

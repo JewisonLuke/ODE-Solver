@@ -921,7 +921,7 @@ void generatePostFix(char *input, int idxNum, char *postFix, int* ptr) {
                 lastCharOp = 1;
                 continue;
             } else if (charType == 3) { // variable add the variable and all derivatives, and if it wasnt right before an operator, add a *
-                if (input[idx] == 'y') {
+                /*if (input[idx] == 'y') {
                     if (!lastCharOp) {
                             push('/', opStack, &opStackTop);
                             parenOps[parenNum]++;
@@ -962,7 +962,49 @@ void generatePostFix(char *input, int idxNum, char *postFix, int* ptr) {
                     parenOps[parenNum]++;
                     popNext[parenNum] = 1;
                 } // account for 2x
-                lastCharOp = 0;
+                lastCharOp = 0; */
+                postFix[postFixIdx] = input[idx];
+                    postFixDebugging(29, input[idx]);
+                    postFixIdx++;
+                    int orderCount = 0;
+                    while(idx < idxNum && input[idx + 1] == '\'') {
+                        postFix[postFixIdx] = input[idx+1];
+                        //postFixDebugging(30, input[idx+1]);
+                        postFixIdx++;
+                        idx++;
+                        orderCount++;
+                    }
+                    derivativeCount = findMaxOrder(input, idxNum);
+                    if (orderCount == derivativeCount) {
+                        for (int num = 0; num <= orderCount; num++) { // all orders and y
+                            postFixIdx--;
+                            postFix[postFixIdx] = '\0';
+                        }
+                        idx++;
+                        continue;
+                    }
+                    derivativeCount = 0;
+                    if (popNext[parenNum]) {
+                        //printf("%c %d\n", input[idx], idx);
+                        while (parenOps[parenNum] > 0) {
+                            postFix[postFixIdx] = pop(opStack, &opStackTop);
+                            postFixDebugging(31, 'p');
+                            popNext[parenNum] = 0; // do x^2*... instead of x^(2*...)
+                            parenOps[parenNum]--;
+                            postFixIdx++;
+                        }
+                    }
+                    postFix[postFixIdx] = '/';
+                    postFixDebugging(32, '/');
+                    postFixIdx++;
+                    /*if (!lastCharOp) {
+                        push('/', opStack, &opStackTop);
+                        parenOps[parenNum]++;
+                        popNext[parenNum] = 1;
+                    } // account for 2x */
+                    lastCharOp = 0;
+                    isFirst = 0;
+                    idx++;
                 continue;
             } else if (charType == 4) {
                 if (!lastCharOp) {
@@ -1715,7 +1757,7 @@ int interpret(char *input, int inputIdxNum, char *postFix, int* ptr, char* oneSi
         return -1;
     }
 
-    int eqType = equationType(input, inputIdxNum);    
+    int eqType = equationType(input, inputIdxNum);   
     int oneSideIdxNum = eqOneSide(input, oneSideInput, inputIdxNum, eqType);
     int equalCount = 0;
     for (int i = 0; i < oneSideIdxNum; i++) {

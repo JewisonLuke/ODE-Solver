@@ -18,10 +18,11 @@ float absoluteVal(float val);
 float power(float op1, float op2);
 int pushF(float input, float* eqStack, int* eqStackTop);
 float popF(float* eqStack, int* eqStackTop);
-float equation(char* postFix, int postFixIdx, float xval);
+float equation(char* postFix, int postFixIdx, float* inputs);
 float derivative(char* postFix, int postFixIdx, float xVal);
 float solveNewton(char* postFix, int postFixIdx, float startVal);
 void newton(char* postFix, int postFixIdx, float xi, float xf, float dx, float* x, float* y, float* zeros, int* size);
-int solveInputEq(char* postFix, int postFixIdx, int eqType, float xi, float xf, float dx, float* x, float* y, float* zeros, int* size);
+void RK4(char* postFix, int postFixIdx, float xi, float xf, float dx, float* x, float* y, int numIcs, float* ICS);
+int solveInputEq(char* postFix, int postFixIdx, int eqType, float xi, float xf, float dx, float* x, float* y, float* zeros, int* size, int numIcs, float* ICS);
 
 #endif
