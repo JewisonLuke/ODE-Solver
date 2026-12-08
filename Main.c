@@ -111,5 +111,12 @@ int main() {
 
     //printf("%s\n", input);
 
+    free(input);
+    free(oneSideInput);
+    free(postFix);
+    free(ICS);
+    free(x);
+    free(y);
+    free(zeros);
     return 0;
 }

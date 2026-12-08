@@ -508,6 +508,16 @@ void RK4(char* postFix, int postFixIdx, float xi, float xf, float dx, float* x, 
         currIdx--;
     } 
 
+
+    free(k1);
+    free(k2);
+    free(k3);
+    free(k4);
+    free(inputs);
+    for (int i = 0; i < numIcs - 1; i++) {
+        free(highOrders[i]);
+    }
+    free(highOrders);
     return;
 }
 
